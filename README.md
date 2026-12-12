@@ -44,3 +44,15 @@ The interface uses illustrative photos from Unsplash. These depict other locatio
 - [Health photo](https://unsplash.com/photos/a-physical-therapist-measures-a-patients-leg-5mowRsGE6ec)
 
 
+
+## Deploy to Render
+
+Create a Node **Web Service** from the GitHub repository and main branch. Leave Root Directory blank if this project is the repository root.
+
+- Build Command: `npm ci && npm run build`
+- Start Command: `npm start`
+- Health Check Path: `/healthz`
+- Environment variable `LINDEN_DEMO_PASSWORD`: a password of at least 12 characters. Sign in with username `linden`.
+- Node version: use Node 22.13 or newer. Set `NODE_VERSION` in Render if needed.
+
+The deployed demo uses a shared password for the site and API. For durable SQLite data, attach a persistent disk at `/var/data` on a paid web service and set `LINDEN_DB_PATH=/var/data/linden-court.sqlite`. A Free web service can run the sample demo with temporary SQLite storage. Changes can be lost on restart, redeploy, or spin-down.
