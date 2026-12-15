@@ -12,12 +12,14 @@ Use Node.js 22.13 or newer. SQLite is built into Node, so no separate database i
 
 ## Demo workflow
 
-- **Management** opens first. Search tenants, add or edit a listing, or delete an entry.
+- **Management** lets staff search, add, edit and delete tenant listings.
 - **Directory** shows the same tenant records and supports text, category and floor filters.
 - **Leasing** and **Feedback** save sample submissions. Open **Management → Submissions** to review them, update their status or delete them.
 - **Reset demo data** restores the sample directory and clears Linden Court submissions.
 
 Use fictional details in the forms. The Node API stores records in SQLite at `data/linden-court.sqlite`. It creates and seeds the database on first start. The dev server and production preview share the same database. Browser-only data from earlier versions is not imported. The demo binds to loopback by default, has no user accounts, and sends no messages.
+
+Tenant management also stores private contact details, lease status, lease end dates, and internal notes. Existing databases gain these fields automatically. The public directory only reads listing fields.
 
 ## Project structure
 
@@ -55,4 +57,4 @@ Create a Node **Web Service** from the GitHub repository and main branch. Leave 
 - Environment variable `LINDEN_DEMO_PASSWORD`: a password of at least 12 characters. Sign in with username `linden`.
 - Node version: use Node 22.13 or newer. Set `NODE_VERSION` in Render if needed.
 
-The deployed demo uses a shared password for the site and API. For durable SQLite data, attach a persistent disk at `/var/data` on a paid web service and set `LINDEN_DB_PATH=/var/data/linden-court.sqlite`. A Free web service can run the sample demo with temporary SQLite storage. Changes can be lost on restart, redeploy, or spin-down.
+The deployed site opens to the public tenant directory. Visitors can view listings and submit demo forms without signing in. Staff sign in as `linden` to manage tenants and view or update submissions. For durable SQLite data, attach a persistent disk at `/var/data` on a paid web service and set `LINDEN_DB_PATH=/var/data/linden-court.sqlite`. A Free web service can run the sample demo with temporary SQLite storage. Changes can be lost on restart, redeploy, or spin-down.

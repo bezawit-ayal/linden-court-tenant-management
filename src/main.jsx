@@ -5,11 +5,11 @@ import { tenantPhotos } from './tenant-photos.js';
 import { request } from './api.js';
 import './style.css';
 
-const links = [['manage', 'Management'], ['directory', 'Directory'], ['home', 'About the demo'], ['contact', 'Leasing'], ['feedback', 'Feedback']];
+const links = [['manage', 'Management'], ['directory', 'Directory'], ['home', 'About'], ['advertising', 'Advertising'], ['contact', 'Leasing'], ['feedback', 'Feedback']];
 const emptyTenant = {name: '', category: categories[0], floor: floors[0], unit: '', description: ''};
 
 function useRoute() {
-  const read = () => location.hash.slice(1) || 'manage';
+  const read = () => location.hash.slice(1) || 'home';
   const [route, setRoute] = useState(read);
   useEffect(() => {
     const change = () => { setRoute(read()); window.scrollTo(0, 0); document.getElementById('main')?.focus(); };
@@ -40,7 +40,7 @@ function App() {
     setData(null);
     setError('');
     const submissions = management ? request('/submissions') : Promise.resolve([]);
-    Promise.all([request('/tenants'), submissions]).then(([tenants, submissions]) => {
+    Promise.all([request(management ? '/management/tenants' : '/tenants'), submissions]).then(([tenants, submissions]) => {
       if (active) setData({ tenants, submissions });
     }).catch(error => {
       if (active) setError(error.message);
@@ -81,23 +81,24 @@ function App() {
   return <>
     <a className="skip" href="#main" onClick={event => {event.preventDefault(); document.getElementById('main').focus();}}>Skip to content</a>
     <header className="site-header"><div className="wrap header-inner">
-      <a className="brand" href="#manage" onClick={() => setMenu(false)}><span className="brand-mark" aria-hidden="true">▥</span><span>LINDEN COURT<small>BUSINESS CENTRE</small></span></a>
+      <a className="brand" href="#home" onClick={() => setMenu(false)}><span className="brand-mark" aria-hidden="true">▥</span><span>LINDEN COURT<small>BUSINESS CENTRE</small></span></a>
       <button className="menu secondary" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-controls="navigation">Menu</button>
-      <nav id="navigation" className={menu ? 'open' : ''} aria-label="Main navigation">{links.map(([path, label]) => <a key={path} className={path === 'manage' ? 'nav-demo' : undefined} href={path === 'contact' ? '#contact/leasing' : '#' + path} onClick={() => setMenu(false)} aria-current={path === page || (path === 'directory' && page === 'tenant') ? 'page' : undefined}>{label}</a>)}</nav>
+      <nav id="navigation" className={menu ? 'open' : ''} aria-label="Main navigation">{links.map(([path, label]) => <a key={path} href={path === 'contact' ? '#contact/leasing' : '#' + path} onClick={() => setMenu(false)} aria-current={path === page || (path === 'directory' && page === 'tenant') ? 'page' : undefined}>{label}</a>)}</nav>
     </div></header>
     {error && <div className="alert" role="alert">{error} {!data && <button onClick={() => setLoadAttempt(value => value + 1)}>Retry</button>}</div>}
     <main id="main" tabIndex={-1}>
       {!data && !error && <p className="wrap loading-state" role="status">Loading Linden Court…</p>}
       {data && <>
-      {page === 'home' && <Home/>}
-      {page === 'directory' && <Directory tenants={data.tenants} initialCategory={id}/>}
+      {page === 'home' && <Home tenants={data.tenants}/>}
+      {page === 'advertising' && <Advertising/>}
+      {page === 'directory' && <Directory tenants={data.tenants} filter={id}/>}
       {page === 'tenant' && (tenant ? <Profile tenant={tenant}/> : <Page kicker="Directory" title="Tenant unavailable"><a href="#directory">Back to directory</a></Page>)}
-      {(page === 'contact' || page === 'feedback') && <PublicForm key={route} kind={page} leasing={id === 'leasing'} pending={pending} onSubmit={submission => mutate('/submissions', 'POST', submission)}/>}
+      {(page === 'contact' || page === 'feedback') && <PublicForm key={route} kind={page} inquiry={id} pending={pending} onSubmit={submission => mutate('/submissions', 'POST', submission)}/>}
       {page === 'manage' && <Dashboard data={data} mutate={mutate} pending={pending}/>}
-      {!['home','directory','tenant','contact','feedback','manage'].includes(page) && <Page kicker="Linden Court Business Centre" title="Page unavailable"><a href="#home">Return home</a></Page>}
+      {!['home','directory','tenant','advertising','contact','feedback','manage'].includes(page) && <Page kicker="Linden Court Business Centre" title="Page unavailable"><a href="#home">Return home</a></Page>}
       </>}
     </main>
-    <footer><div className="wrap footer-inner"><div><strong>Linden Court Business Centre</strong><p>Fictional demo</p></div><a href="#contact">Get in touch <span aria-hidden="true">↗</span></a></div></footer>
+    <footer><div className="wrap footer-inner"><div><strong>Linden Court Business Centre</strong></div><a href="#contact">Get in touch <span aria-hidden="true">↗</span></a></div></footer>
   </>;
 }
 
@@ -125,42 +126,144 @@ function ReferencePhoto({photo, eager = false}) {
   </figure>;
 }
 
-function Home() {
-  return <div className="wrap page centre-home">
-    <section className="photo-split">
-      <div>
-        <h1>Linden Court Business Centre</h1>
-        <p className="intro">A tenant management demo for a fictional business centre. Property staff can maintain listings and review requests. Visitors can find a business by name, category or floor.</p>
-        <div className="actions">
-          <a className="button" href="#directory">Explore the directory</a>
-          <a className="button secondary" href="#contact/leasing">Leasing inquiries</a>
+function Home({tenants}) {
+  const floorPhotos = [photos.atrium, tenantPhotos.Fitness, tenantPhotos.Workspace];
+
+  return <div className="about-page">
+    <section className="about-hero" aria-labelledby="about-title">
+      <div className="wrap photo-split">
+        <div>
+          <h1 id="about-title">Linden Court Business Centre</h1>
+          <p className="intro">Stop for coffee, shop for essentials, book a service, or meet with your team. Find each business and its unit in the directory.</p>
+          <a className="button warm" href="#directory">Find a business <span aria-hidden="true">↗</span></a>
         </div>
-      </div>
-      <ReferencePhoto photo={photos.atrium} eager/>
-    </section>
-    <section className="home-section" aria-labelledby="categories-heading">
-      <h2 id="categories-heading">Browse by category</h2>
-      <div className="category-grid">{categories.map(category => <a className="category-card" key={category}
-        href={'#directory/' + encodeURIComponent(category)}><strong>{category}</strong><span aria-hidden="true">↗</span></a>)}</div>
-    </section>
-    <section className="home-section photo-split" aria-labelledby="leasing-heading">
-      <ReferencePhoto photo={photos.cafe}/>
-      <div><h2 id="leasing-heading">Try a leasing inquiry</h2>
-        <p>Use sample details to ask about a unit. Your inquiry will appear under Submissions in the management dashboard.</p>
-        <a className="button" href="#contact/leasing">Open leasing form</a>
+        <ReferencePhoto photo={photos.atrium} eager/>
       </div>
     </section>
-    <section className="home-section help-section" aria-labelledby="help-heading">
-      <h2 id="help-heading">How the system works</h2>
-      <details><summary>How do I find a business?</summary><p>Search the directory by name or unit, or choose a category and floor.</p></details>
-      <details><summary>How do I manage a listing?</summary><p>Open <a href="#manage">Management</a> to add or edit a sample tenant. The directory updates as soon as you save.</p></details>
-      <details><summary>Where are my changes saved?</summary><p>Listings and demo submissions are stored in the Linden Court database. The forms send no messages.</p></details>
-    </section>
+
+    <div className="wrap about-content">
+      <section className="about-overview" aria-labelledby="visit-heading">
+        <div>
+          <h2 id="visit-heading">Plan your visit</h2>
+          <p>Linden Court brings shops, food and drink, health services, fitness studios and workspaces together on three floors. Check the directory before you arrive for the unit number and floor of the business you’re visiting.</p>
+        </div>
+        <div className="about-hours">
+          <h3>Visitor hours</h3>
+          <p>Monday–Saturday<br/><strong>9:00 AM–7:00 PM</strong></p>
+          <a href="#contact">Ask the building manager <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+
+      <section className="about-section" aria-labelledby="floor-heading">
+        <h2 id="floor-heading">Find your floor</h2>
+        <div className="about-floor-grid">
+          {floors.map((floor, index) => {
+            const floorCategories = [...new Set(tenants.filter(tenant => tenant.floor === floor).map(tenant => tenant.category))];
+            return <article className="about-floor" key={floor}>
+              <ReferencePhoto photo={floorPhotos[index]}/>
+              <div className="about-floor-body">
+                <h3>{floor}</h3>
+                <p>{floorCategories.join(' · ') || 'No businesses currently listed'}</p>
+                <a href={'#directory/' + encodeURIComponent('floor:' + floor)}>View businesses on this floor <span aria-hidden="true">↗</span></a>
+              </div>
+            </article>;
+          })}
+        </div>
+      </section>
+
+      <section className="about-section" aria-labelledby="categories-heading">
+        <h2 id="categories-heading">Browse by business type</h2>
+        <div className="about-category-links">{categories.map(category => <a key={category}
+          href={'#directory/' + encodeURIComponent(category)}>{category}<span aria-hidden="true">↗</span></a>)}</div>
+      </section>
+
+      <section className="about-section" aria-labelledby="business-heading">
+        <h2 id="business-heading">For businesses</h2>
+        <div className="about-business-grid">
+          <article>
+            <h3>Lease a space</h3>
+            <p>Tell the building manager what type of business you run, how much space you need, and when you’d like to move in.</p>
+            <a className="button" href="#contact/leasing">Send a leasing inquiry</a>
+          </article>
+          <article>
+            <h3>Advertise in the lobby</h3>
+            <p>Use the lobby screen to promote an offer, event or launch. Check the video requirements and compare campaign lengths.</p>
+            <a className="button secondary" href="#advertising">View advertising packages</a>
+          </article>
+        </div>
+      </section>
+
+      <section className="about-section about-contact" aria-labelledby="building-contact-heading">
+        <div><h2 id="building-contact-heading">Contact Linden Court</h2>
+          <p>Ask a question about the building or tell the manager about your visit.</p></div>
+        <div className="actions"><a className="button" href="#contact">Contact the building manager</a>
+          <a className="button secondary" href="#feedback">Share feedback</a></div>
+      </section>
+    </div>
   </div>;
 }
 
-function Directory({tenants, initialCategory = ''}) {
-  return <DirectoryResults key={initialCategory} tenants={tenants} initialCategory={categories.includes(initialCategory) ? initialCategory : ''}/>;
+const advertisingPackages = [
+  { id: 'week', name: '7 days', days: 7, price: '12,500' },
+  { id: 'month', name: '30 days', days: 30, price: '38,000' },
+  { id: 'quarter', name: '90 days', days: 90, price: '92,000' },
+];
+const dailyPlays = 24;
+
+function Advertising() {
+  return <div className="advertising-page">
+    <section className="directory-hero advertising-hero" aria-labelledby="advertising-title"
+      style={{'--directory-photo': 'url("' + photos.atrium.url + '")'}}>
+      <div className="wrap directory-hero-inner">
+        <div>
+          <p className="eyebrow">Linden Court</p>
+          <h1 id="advertising-title">On-site advertising</h1>
+          <p>Promote a launch, offer or event on the digital display in the main lobby.</p>
+          <a className="button warm" href="#contact/advertising">Ask about advertising <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+
+    <div className="wrap advertising-content">
+      <section className="advertising-specs" aria-labelledby="display-heading">
+        <h2 id="display-heading">Display specifications</h2>
+        <dl className="centre-facts">
+          <div><dt>Screen</dt><dd>75-inch landscape display</dd></div>
+          <div><dt>Video format</dt><dd>1920 × 1080 MP4, no audio</dd></div>
+          <div><dt>Duration and frequency</dt><dd>15 seconds · {dailyPlays} scheduled plays per day</dd></div>
+        </dl>
+      </section>
+
+      <section className="advertising-section" aria-labelledby="packages-heading">
+        <h2 id="packages-heading">Advertising packages</h2>
+        <p className="advertising-rate-note">Illustrative rates. Request a quote to confirm pricing and availability.</p>
+        <div className="advertising-plans">
+          {advertisingPackages.map(plan => <article className="advertising-plan" key={plan.id}>
+            <h3>{plan.name}</h3>
+            <p className="plan-price"><span>ETB</span> {plan.price}</p>
+            <p className="plan-plays"><strong>{(plan.days * dailyPlays).toLocaleString('en')}</strong> scheduled plays</p>
+            <a className="button secondary" href={'#contact/advertising-' + plan.id}>Ask about this package <span aria-hidden="true">↗</span></a>
+          </article>)}
+        </div>
+      </section>
+
+      <section className="advertising-section advertising-booking" aria-labelledby="booking-heading">
+        <h2 id="booking-heading">How to book</h2>
+        <ol className="campaign-steps">
+          <li><strong>Send an inquiry</strong><p>Include your preferred dates and campaign goals.</p></li>
+          <li><strong>Confirm the schedule</strong><p>The building manager reviews availability and provides a quote.</p></li>
+          <li><strong>Send your artwork</strong><p>After the schedule is agreed, provide a 15-second MP4 for review.</p></li>
+        </ol>
+      </section>
+    </div>
+  </div>;
+}
+
+function Directory({tenants, filter = ''}) {
+  const floor = filter.startsWith('floor:') ? filter.slice(6) : '';
+  return <DirectoryResults key={filter} tenants={tenants}
+    initialCategory={categories.includes(filter) ? filter : ''}
+    initialFloor={floors.includes(floor) ? floor : ''}/>;
 }
 
 function TenantPhoto({photo, decorative = false}) {
@@ -173,10 +276,10 @@ function TenantPhoto({photo, decorative = false}) {
   </div>;
 }
 
-function DirectoryResults({tenants, initialCategory}) {
+function DirectoryResults({tenants, initialCategory, initialFloor}) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState(initialCategory);
-  const [floor, setFloor] = useState('');
+  const [floor, setFloor] = useState(initialFloor);
   const results = filterTenants(tenants, query, category, floor);
   const filtered = Boolean(query || category || floor);
 
@@ -239,7 +342,7 @@ function DirectoryResults({tenants, initialCategory}) {
         </article>)}
       </div> : <div className="panel directory-empty">
         <h3>{filtered ? 'No matching tenants' : 'No tenant listings yet'}</h3>
-        <p>{filtered ? 'Try another search or clear the filters to see all listings.' : 'Sample listings will appear here after they are added in Management.'}</p>
+        <p>{filtered ? 'Try another search or clear the filters to see all listings.' : 'There are no tenants listed yet.'}</p>
         {filtered && <button type="button" onClick={clearFilters}>Show all tenants</button>}
       </div>}
     </section>
@@ -248,11 +351,11 @@ function DirectoryResults({tenants, initialCategory}) {
 
 function Profile({tenant}) {
   const photo = tenantPhotos[tenant.category];
-  return <Page kicker={'Sample tenant · ' + tenant.category} title={tenant.name} intro={tenant.description}>
+  return <Page kicker={tenant.category} title={tenant.name} intro={tenant.description}>
     {photo && <figure className="tenant-profile-photo">
       <TenantPhoto key={tenant.category} photo={photo}/>
     </figure>}
-    <div className="panel profile"><div><span className="eyebrow">Sample location</span><h2>{tenant.floor}</h2><p>Unit {tenant.unit}</p></div><div className="actions"><a className="button secondary" href="#directory">Back to directory</a><a className="button" href="#contact/leasing">Ask about leasing</a></div></div>
+    <div className="panel profile"><div><span className="eyebrow">Location</span><h2>{tenant.floor}</h2><p>Unit {tenant.unit}</p></div><div className="actions"><a className="button secondary" href="#directory">Back to directory</a><a className="button" href="#contact/leasing">Ask about leasing</a></div></div>
   </Page>;
 }
 
@@ -260,29 +363,36 @@ function readFields(form) {
   return Object.fromEntries(Array.from(new FormData(form), ([key, value]) => [key, value.trim()]));
 }
 
-function PublicForm({kind, leasing, onSubmit, pending}) {
+function PublicForm({kind, inquiry, onSubmit, pending}) {
   const feedback = kind === 'feedback';
+  const plan = advertisingPackages.find(item => inquiry === 'advertising-' + item.id);
+  const advertising = inquiry === 'advertising' || Boolean(plan);
+  const initialType = advertising ? 'Advertising' : inquiry === 'leasing' ? 'Leasing' : 'General inquiry';
+  const [type, setType] = useState(initialType);
   const [saved, setSaved] = useState(false);
   async function submit(event) {
     event.preventDefault();
     const form = event.currentTarget;
     const values = readFields(form);
     if (!values.name.trim() || !values.message.trim()) return;
-    if (await onSubmit({...values, type: feedback ? 'Feedback' : values.type})) {
+    const message = plan && type === 'Advertising' ? 'Package: ' + plan.name + '\n\n' + values.message : values.message;
+    if (await onSubmit({...values, message, type: feedback ? 'Feedback' : type})) {
       form.reset();
+      setType(initialType);
       setSaved(true);
     }
   }
-  return <Page kicker="Fictional property demo" title={feedback ? 'Share feedback' : 'Contact & leasing'} intro="Use fictional details. Submissions are saved in the Linden Court database and are visible in the demo dashboard.">
-    <div className="form-layout"><form className="panel stack" onSubmit={submit} onChange={() => setSaved(false)}>
-      {!feedback && <label>Inquiry type<select name="type" defaultValue={leasing ? 'Leasing' : 'General inquiry'}><option>General inquiry</option><option>Leasing</option></select></label>}
+  return <Page kicker="Linden Court" title={feedback ? 'Share feedback' : 'Contact Linden Court'} intro={feedback ? 'Tell us about your visit.' : 'Ask about leasing, advertising, or the business centre.'}>
+    <div className="form-layout contact-layout"><form className="panel stack" onSubmit={submit} onChange={() => setSaved(false)}>
+      {!feedback && <label>Inquiry type<select name="type" value={type} onChange={event => setType(event.target.value)}><option>General inquiry</option><option>Leasing</option><option>Advertising</option></select></label>}
+      {plan && type === 'Advertising' && <p>Selected package <strong>{plan.name}</strong></p>}
       <label>Name<input name="name" required maxLength={100} pattern={'.*\\S.*'} /></label>
       <label>{feedback ? 'Email (optional)' : 'Email'}<input name="email" type="email" required={!feedback} maxLength={150}/></label>
       {feedback && <label>Experience rating<select name="rating" required defaultValue=""><option value="" disabled>Select rating</option>{[5,4,3,2,1].map(score => <option key={score} value={score}>{score} / 5</option>)}</select></label>}
-      <label>{feedback ? 'Feedback' : 'Message'}<textarea name="message" rows={5} required maxLength={1500} onInput={event => event.currentTarget.setCustomValidity(event.currentTarget.value && !event.currentTarget.value.trim() ? 'Enter a message.' : '')}/></label>
-      <button type="submit" disabled={pending}>Save {feedback ? 'demo feedback' : 'demo inquiry'}</button>
-      {saved && <p className="success" role="status">Saved. You can review this submission in Management.</p>}
-    </form><aside className="panel"><h2>Where it goes</h2><p>Demo submissions appear in the management dashboard for review.</p><a href="#manage">Open tenant management ↗</a></aside></div>
+      <label>{feedback ? 'Feedback' : 'Message'}<textarea name="message" rows={5} required maxLength={plan && type === 'Advertising' ? 1450 : 1500} onInput={event => event.currentTarget.setCustomValidity(event.currentTarget.value && !event.currentTarget.value.trim() ? 'Enter a message.' : '')}/></label>
+      <button type="submit" disabled={pending}>Submit {feedback ? 'feedback' : 'inquiry'}</button>
+      {saved && <p className="success" role="status">Your submission has been received.</p>}
+    </form></div>
   </Page>;
 }
 
@@ -304,15 +414,15 @@ function Dashboard({data, mutate, pending}) {
       ...current,
       tenants: editing ? current.tenants.map(tenant => tenant.id === item.id ? item : tenant) : [...current.tenants, item],
     }));
-    if (saved) {setEditor(null); setNotice('Sample tenant saved.');}
+    if (saved) {setEditor(null); setNotice('Tenant saved.');}
   }
   async function removeTenant(tenant) {
-    if (window.confirm('Delete the sample listing for ' + tenant.name + '?') &&
+    if (window.confirm('Delete the listing for ' + tenant.name + '?') &&
       await mutate('/tenants/' + tenant.id, 'DELETE', undefined, current => ({
         ...current, tenants: current.tenants.filter(item => item.id !== tenant.id),
       }))) {
       if (editor?.id === tenant.id) setEditor(null);
-      setNotice('Sample tenant deleted.');
+      setNotice('Tenant deleted.');
     }
   }
   const photo = tenantPhotos.Workspace;
@@ -330,7 +440,7 @@ function Dashboard({data, mutate, pending}) {
     </section>
     <div className="wrap management-body">
     <div className="dashboard-summary" role="group" aria-label="Dashboard shortcuts">
-      <button className="panel metric" aria-pressed={tab === 'tenants'} onClick={() => setTab('tenants')}><strong>{data.tenants.length}</strong><span>Sample tenants</span><span className="metric-arrow" aria-hidden="true">↗</span></button>
+      <button className="panel metric" aria-pressed={tab === 'tenants'} onClick={() => setTab('tenants')}><strong>{data.tenants.length}</strong><span>Tenants</span><span className="metric-arrow" aria-hidden="true">↗</span></button>
       <button className="panel metric" aria-pressed={tab === 'submissions' && statusFilter === ''} onClick={() => {setStatusFilter(''); setTab('submissions');}}><strong>{data.submissions.length}</strong><span>All submissions</span><span className="metric-arrow" aria-hidden="true">↗</span></button>
       <button className="panel metric" aria-pressed={tab === 'submissions' && statusFilter === 'New'} onClick={() => {setStatusFilter('New'); setTab('submissions');}}><strong>{data.submissions.filter(item => item.status === 'New').length}</strong><span>New submissions</span><span className="metric-arrow" aria-hidden="true">↗</span></button>
     </div>
@@ -338,7 +448,7 @@ function Dashboard({data, mutate, pending}) {
     <div className="actions dashboard-tabs"><button aria-pressed={tab === 'tenants'} className={tab === 'tenants' ? '' : 'secondary'} onClick={() => setTab('tenants')}>Tenants</button><button aria-pressed={tab === 'submissions'} className={tab === 'submissions' ? '' : 'secondary'} onClick={() => {setStatusFilter(''); setTab('submissions');}}>Submissions</button></div>
     <p className="results" role="status">{notice}</p>
     {tab === 'tenants' ? <>
-      <div className="section-bar"><h2>Sample tenants</h2><button onClick={() => {setEditor({...emptyTenant}); setNotice('');}}>Add sample tenant</button></div>
+      <div className="section-bar"><h2>Tenants</h2><button onClick={() => {setEditor({...emptyTenant}); setNotice('');}}>Add tenant</button></div>
       <div className="directory-search-row management-controls">
       <label>Search tenants
         <input type="search" placeholder="Name, category or unit" value={query} onChange={event => setQuery(event.target.value)}/>
@@ -350,12 +460,23 @@ function Dashboard({data, mutate, pending}) {
       </div>
       <p className="results" role="status">{visibleTenants.length} of {data.tenants.length} tenants</p>
       {editor && <form className="panel stack editor" key={editor.id || 'new'} onSubmit={saveTenant}>
-        <h3>{editor.id ? 'Edit sample tenant' : 'New sample tenant'}</h3>
+        <h3>{editor.id ? 'Edit tenant' : 'New tenant'}</h3>
         <label>Name<input autoFocus name="name" defaultValue={editor.name} required maxLength={100}/></label>
         <label>Category<select name="category" defaultValue={editor.category}>{categories.map(value => <option key={value}>{value}</option>)}</select></label>
-        <label>Sample floor<select name="floor" defaultValue={editor.floor}>{floors.map(value => <option key={value}>{value}</option>)}</select></label>
+        <label>Floor<select name="floor" defaultValue={editor.floor}>{floors.map(value => <option key={value}>{value}</option>)}</select></label>
         <label>Unit<input name="unit" defaultValue={editor.unit} required maxLength={30}/></label>
         <label>Description<textarea name="description" rows={4} defaultValue={editor.description} required maxLength={500}/></label>
+        <fieldset className="stack">
+          <legend>Private management details</legend>
+          <label>Contact name<input name="contactName" defaultValue={editor.contactName} maxLength={100}/></label>
+          <label>Contact email<input name="contactEmail" type="email" defaultValue={editor.contactEmail} maxLength={150}/></label>
+          <label>Contact phone<input name="contactPhone" type="tel" defaultValue={editor.contactPhone} maxLength={40}/></label>
+          <label>Lease status<select name="leaseStatus" defaultValue={editor.leaseStatus || ''}>
+            <option value="">Unspecified</option><option>Active</option><option>Pending</option><option>Ended</option>
+          </select></label>
+          <label>Lease end date<input name="leaseEnd" type="date" defaultValue={editor.leaseEnd}/></label>
+          <label>Internal notes<textarea name="notes" rows={3} defaultValue={editor.notes} maxLength={1000}/></label>
+        </fieldset>
         <div className="actions"><button type="submit" disabled={pending}>Save tenant</button><button type="button" className="secondary" onClick={() => setEditor(null)}>Cancel</button></div>
       </form>}
       <ul className="record-list">{visibleTenants.map(item => <li key={item.id}>
@@ -364,6 +485,9 @@ function Dashboard({data, mutate, pending}) {
           <div>
             <a className="record-name" href={'#tenant/' + item.id}>{item.name}</a>
             <p><span className="record-category">{item.category}</span><span>{item.floor} · Unit {item.unit}</span></p>
+            {(item.contactName || item.contactEmail || item.contactPhone || item.leaseStatus || item.leaseEnd) && <p>
+              {[item.contactName || item.contactEmail || item.contactPhone, item.leaseStatus, item.leaseEnd && 'Lease ends ' + item.leaseEnd].filter(Boolean).join(' · ')}
+            </p>}
           </div>
         </div>
         <div className="actions">
@@ -373,13 +497,13 @@ function Dashboard({data, mutate, pending}) {
       </li>)}</ul>
       {!visibleTenants.length && <div className="panel management-empty"><p>{data.tenants.length ? "No tenants match these filters." : "Add a tenant to populate the directory."}</p>{data.tenants.length > 0 && <button className="secondary" onClick={() => {setQuery(""); setTenantFloor("");}}>Clear filters</button>}</div>}
     </> : <>
-      <div className="section-bar"><h2>Demo submissions</h2>
+      <div className="section-bar"><h2>Submissions</h2>
         <label>Filter by status<select value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
           <option value="">All statuses</option><option>New</option><option>Reviewed</option><option>Closed</option>
         </select></label>
       </div>
       {data.submissions.length > 0 && !visibleSubmissions.length && <p className="panel">No submissions match this status.</p>}
-      {!data.submissions.length && <p className="panel">No submissions yet. Submit a demo inquiry or feedback to populate this view.</p>}
+      {!data.submissions.length && <p className="panel">No submissions yet.</p>}
       <div className="cards submission-cards">{visibleSubmissions.map(item => <article className="card" key={item.id}>
         <span className="tag">{item.type}</span><h3>{item.name}</h3>{item.email && <p>{item.email}</p>}
         <p><time dateTime={item.created}>{new Date(item.created).toLocaleString()}</time>{item.rating && ' · ' + item.rating + ' / 5'}</p>
@@ -391,20 +515,19 @@ function Dashboard({data, mutate, pending}) {
           }))) setNotice('Submission status saved.');
         }}><option>New</option><option>Reviewed</option><option>Closed</option></select></label>
         <button disabled={pending} className="secondary danger" onClick={async () => {
-          if (window.confirm('Delete this demo submission?') &&
+          if (window.confirm('Delete this submission?') &&
             await mutate('/submissions/' + item.id, 'DELETE', undefined, current => ({
               ...current, submissions: current.submissions.filter(record => record.id !== item.id),
-            }))) setNotice('Demo submission deleted.');
+            }))) setNotice('Submission deleted.');
         }}>Delete submission</button>
       </article>)}</div>
     </>}
     </section>
     <div className="reset"><button disabled={pending} className="secondary danger" onClick={async () => {
-      if (window.confirm('Restore the original sample tenants and delete all demo submissions?') && await mutate('/reset', 'POST', {}, (_, result) => result)) {setEditor(null); setNotice('Demo data restored.');}
-    }}>Reset demo data</button></div>
+      if (window.confirm('Replace all tenant records with the original listings and delete every submission?') && await mutate('/reset', 'POST', {}, (_, result) => result)) {setEditor(null); setNotice('Original listings restored.');}
+    }}>Restore original listings</button></div>
     </div>
   </div>;
 }
 
 createRoot(document.getElementById('root')).render(<App/>);
-

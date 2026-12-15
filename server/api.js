@@ -38,7 +38,26 @@ function tenantFields(data) {
   if (!categories.includes(data.category) || !floors.includes(data.floor)) {
     throw new RequestError(400, 'Choose a valid category and floor.');
   }
+  const details = {};
+  for (const [key, label, max] of [
+    ['contactName', 'Contact name', 100], ['contactEmail', 'Contact email', 150],
+    ['contactPhone', 'Contact phone', 40], ['leaseEnd', 'Lease end', 10],
+    ['leaseStatus', 'Lease status', 20], ['notes', 'Internal notes', 1000],
+  ]) {
+    if (Object.hasOwn(data, key)) details[key] = field(data[key], label, max, false);
+  }
+  if (details.leaseStatus && !['Active', 'Pending', 'Ended'].includes(details.leaseStatus)) {
+    throw new RequestError(400, 'Choose a valid lease status.');
+  }
+  if (details.leaseEnd) {
+    const date = new Date(details.leaseEnd);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(details.leaseEnd) ||
+      Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== details.leaseEnd) {
+      throw new RequestError(400, 'Enter a valid lease end date.');
+    }
+  }
   return {
+    ...details,
     name: field(data.name, 'Tenant name', 100),
     category: data.category,
     floor: data.floor,
@@ -49,7 +68,7 @@ function tenantFields(data) {
 
 function submissionFields(data) {
   const feedback = data.type === 'Feedback';
-  if (!['Feedback', 'Leasing', 'General inquiry'].includes(data.type)) {
+  if (!['Feedback', 'Leasing', 'Advertising', 'General inquiry'].includes(data.type)) {
     throw new RequestError(400, 'Choose a valid submission type.');
   }
   const email = field(data.email, 'Email', 150, !feedback);
@@ -83,11 +102,12 @@ export function createApi(db) {
       const match = path.match(/^\/api\/(tenants|submissions)\/([a-z0-9-]+)$/i);
 
       if (path === '/api/tenants' && method === 'GET') return send(res, 200, db.tenants());
+      if (path === '/api/management/tenants' && method === 'GET') return send(res, 200, db.managementTenants());
       if (path === '/api/submissions' && method === 'GET') return send(res, 200, db.submissions());
       if (path === '/api/tenants' && method === 'POST') {
         const item = { id: randomUUID(), ...tenantFields(await readJson(req)) };
         db.addTenant(item);
-        return send(res, 201, item);
+        return send(res, 201, db.tenant(item.id));
       }
       if (path === '/api/submissions' && method === 'POST') {
         const item = submissionFields(await readJson(req));
@@ -97,14 +117,14 @@ export function createApi(db) {
       if (path === '/api/reset' && method === 'POST') {
         await readJson(req);
         db.reset();
-        return send(res, 200, { tenants: db.tenants(), submissions: [] });
+        return send(res, 200, { tenants: db.managementTenants(), submissions: [] });
       }
       if (match) {
         const [, collection, id] = match;
         if (collection === 'tenants' && method === 'PUT') {
           const item = { id, ...tenantFields(await readJson(req)) };
           requireChange(db.editTenant(item));
-          return send(res, 200, item);
+          return send(res, 200, db.tenant(item.id));
         }
         if (collection === 'submissions' && method === 'PATCH') {
           const { status } = await readJson(req);

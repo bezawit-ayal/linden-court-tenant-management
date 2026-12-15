@@ -23,19 +23,23 @@ export function createProductionHandler(db, password) {
         res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
         return res.end('ok');
       }
-      if (expected) {
+      const apiRequest = path.startsWith('/api/');
+      const publicApi =
+        (req.method === 'GET' && path === '/api/tenants') ||
+        (req.method === 'POST' && path === '/api/submissions');
+      if (expected && apiRequest && !publicApi) {
         const authorization = req.headers.authorization || '';
         const encoded = authorization.match(/^Basic ([A-Za-z0-9+/=]+)$/i)?.[1];
         const supplied = encoded ? Buffer.from(encoded, 'base64').toString('utf8') : '';
         if (!timingSafeEqual(hash(supplied), expected)) {
           res.writeHead(401, {
-            'WWW-Authenticate': 'Basic realm="Linden Court demo", charset="UTF-8"',
+            'WWW-Authenticate': 'Basic realm="Linden Court Management", charset="UTF-8"',
             'Cache-Control': 'no-store',
           });
-          return res.end('Sign in to the Linden Court demo.');
+          return res.end('Sign in to the Linden Court Management.');
         }
       }
-      if (path.startsWith('/api/')) return await api(req, res, () => {});
+      if (apiRequest) return await api(req, res, () => {});
       if (!['GET', 'HEAD'].includes(req.method)) {
         res.writeHead(405, { Allow: 'GET, HEAD' });
         return res.end();

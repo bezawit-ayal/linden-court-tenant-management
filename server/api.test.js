@@ -27,7 +27,7 @@ test('API validates, saves, reloads, and resets database records', async () => {
     assert.equal((await call('GET', '/tenants')).data.length, 6);
     assert.equal((await call('POST', '/tenants', {})).status, 400);
     const tenant = { name: 'Test Retailer', category: 'Retail', floor: 'Level 1', unit: '115', description: 'Test listing.' };
-    const created = await call('POST', '/tenants', tenant);
+    const created = await call('POST', '/tenants', { ...tenant, contactEmail: 'manager@example.test', leaseEnd: '2027-05-31', leaseStatus: 'Active', notes: 'Private note' });
     assert.equal(created.status, 201);
     const tenantPath = '/tenants/' + created.data.id;
     assert.equal((await call('PUT', tenantPath, { ...tenant, name: 'Updated Retailer' })).status, 200);
@@ -41,6 +41,11 @@ test('API validates, saves, reloads, and resets database records', async () => {
     });
     assert.equal(leasing.status, 201);
     assert.equal(feedback.status, 201);
+    const advertising = await call('POST', '/submissions', {
+      name: 'Advertiser', email: 'advertiser@example.test', type: 'Advertising',
+      message: 'Package: 30 days\n\nRequest for next month.',
+    });
+    assert.equal(advertising.status, 201);
     const submissionPath = '/submissions/' + leasing.data.id;
     assert.equal((await call('PATCH', submissionPath, { status: 'Invalid' })).status, 400);
     assert.equal((await call('PATCH', submissionPath, { status: 'Reviewed' })).status, 200);
@@ -48,9 +53,19 @@ test('API validates, saves, reloads, and resets database records', async () => {
     db.close();
     db = openDatabase(database);
     assert.equal((await call('GET', '/tenants')).data.at(-1).name, 'Updated Retailer');
+    const publicTenant = (await call('GET', '/tenants')).data.at(-1);
+    assert.equal(publicTenant.contactEmail, undefined);
+    assert.equal(publicTenant.notes, undefined);
+    const staffTenant = (await call('GET', '/management/tenants')).data.at(-1);
+    assert.equal(staffTenant.contactEmail, 'manager@example.test');
+    assert.equal(staffTenant.leaseEnd, '2027-05-31');
+    assert.equal(staffTenant.notes, 'Private note');
     const submissions = (await call('GET', '/submissions')).data;
     assert.equal(submissions.find(item => item.id === leasing.data.id).status, 'Reviewed');
     assert.equal(submissions.find(item => item.id === feedback.data.id).rating, '4');
+    const advertisingRecord = submissions.find(item => item.id === advertising.data.id);
+    assert.equal(advertisingRecord.type, 'Advertising');
+    assert.match(advertisingRecord.message, /Package: 30 days/);
     assert.equal((await call('DELETE', tenantPath)).status, 200);
     assert.equal((await call('DELETE', tenantPath)).status, 404);
     assert.equal((await call('DELETE', submissionPath)).status, 200);
